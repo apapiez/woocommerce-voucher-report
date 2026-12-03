@@ -5,9 +5,26 @@ from datetime import datetime
 import anvil.server
 from anvil.tables import app_tables
 
-# WooCommerce order exports use UK day/month/year ordering, e.g. "03/08/2026 11:58".
-DATE_FORMAT = "%d/%m/%Y %H:%M"
+# Different export sources format the Date column differently: manual
+# WooCommerce exports use UK day/month/year (e.g. "03/08/2026 11:58"),
+# while scheduled/plugin exports have been seen using ISO-style
+# "YYYY-MM-DD HH:MM:SS" (e.g. "2026-12-02 20:50:37"). Try each known shape.
+DATE_FORMATS = [
+    "%d/%m/%Y %H:%M",
+    "%d/%m/%Y %H:%M:%S",
+    "%Y-%m-%d %H:%M:%S",
+    "%Y-%m-%d %H:%M",
+]
 REQUIRED_COLUMNS = {"Order", "Date", "Status", "Coupons Used", "Total"}
+
+
+def _parse_order_date(raw):
+    for date_format in DATE_FORMATS:
+        try:
+            return datetime.strptime(raw, date_format)
+        except ValueError:
+            continue
+    raise ValueError(f"Unrecognised date: {raw!r}")
 
 
 @anvil.server.callable(require_user=True)
@@ -36,9 +53,9 @@ def import_orders_csv(csv_file):
             continue
 
         try:
-            order_date = datetime.strptime(row["Date"].strip(), DATE_FORMAT)
-        except ValueError:
-            errors.append({"row": row_number, "reason": f"Unrecognised date: {row['Date']!r}"})
+            order_date = _parse_order_date(row["Date"].strip())
+        except ValueError as exc:
+            errors.append({"row": row_number, "reason": str(exc)})
             continue
 
         try:

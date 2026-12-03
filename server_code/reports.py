@@ -1,10 +1,19 @@
 from collections import defaultdict
 from datetime import datetime, timedelta
+from typing import TypedDict
 
 import anvil.server
 from anvil.tables import app_tables
 
 PAYOUT_PER_FIRST_TIME_USER = 3.00
+
+
+class VoucherSummary(TypedDict):
+    voucher_code: str
+    total_purchases: int
+    total_payable_display: str
+    payable_last_month_display: str
+    payable_this_month_display: str
 
 
 def _orders_by_voucher():
@@ -47,7 +56,7 @@ def _first_time_orders(orders, sage_lookup):
 
 
 @anvil.server.callable(require_user=True)
-def get_voucher_summaries():
+def get_voucher_summaries() -> list[VoucherSummary]:
     grouped, display_names = _orders_by_voucher()
     sage_lookup = {row["order_number"]: row for row in app_tables.sage_order_accounts.search()}
 
@@ -55,7 +64,7 @@ def get_voucher_summaries():
     current_month = now.strftime("%Y-%m")
     last_month = (now.replace(day=1) - timedelta(days=1)).strftime("%Y-%m")
 
-    summaries = []
+    summaries: list[VoucherSummary] = []
     for key, orders in grouped.items():
         first_seen, _unmatched = _first_time_orders(orders, sage_lookup)
         first_time_months = [info["first_order_date"].strftime("%Y-%m") for info in first_seen.values()]

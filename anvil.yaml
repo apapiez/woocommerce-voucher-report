@@ -89,5 +89,6 @@ services:
           <p>This link will expire in ten minutes.</p>
     user_table: users
   source: /runtime/services/anvil/users.yml
+- {source: /runtime/services/anvil/tests.yml}
 startup: {module: VoucherGallery, type: form}
 uplink_visible: true
